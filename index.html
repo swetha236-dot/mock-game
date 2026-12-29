@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Isotope Gyroscope - A kinetic 2D arcade game built with HTML5 Canvas, CSS, and vanilla JavaScript." />
+  <title>Isotope Gyroscope</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/hud.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <canvas id="game-canvas" aria-label="Isotope Gyroscope game canvas"></canvas>
+
+    <!-- HUD Overlay -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-group hud-left">
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">HIGH</span>
+          <span id="hud-high" class="hud-value muted">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">COMBO</span>
+          <span id="hud-combo" class="hud-value accent">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-stat">
+          <span class="hud-label">WAVE</span>
+          <span id="hud-wave" class="hud-value">1</span>
+        </div>
+        <div class="stability-wrap" title="Reactor Core Stability">
+          <span class="hud-label">STABILITY</span>
+          <div class="stability-bar">
+            <div id="hud-stability-fill" class="stability-fill"></div>
+          </div>
+        </div>
+        <div class="stability-wrap" title="Fever Overdrive Charge">
+          <span class="hud-label">OVERDRIVE</span>
+          <div class="stability-bar overdrive">
+            <div id="hud-overdrive-fill" class="stability-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div id="hud-powerups" class="hud-powerups"></div>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause Game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-bar" class="boss-bar hidden" aria-live="polite">
+      <span id="boss-label" class="boss-label">CRITICAL ANOMALY</span>
+      <div class="boss-track">
+        <div id="boss-fill" class="boss-fill"></div>
+      </div>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <section id="overlay-start" class="overlay">
+      <div class="panel">
+        <p class="eyebrow">REACTOR CONTAINMENT PROTOCOL</p>
+        <h1 class="title">ISOTOPE<br /><span>GYROSCOPE</span></h1>
+        <p class="subtitle">
+          Rotate your dual-ring magnetic gimbal to capture <strong>cyan stable isotopes</strong>,
+          deflect <strong>crimson volatile cores</strong>, and trigger <strong>Overdrive</strong>.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd><span>Rotate Gimbal</span></div>
+          <div class="control-item"><kbd>Mouse</kbd> / <kbd>Touch</kbd><span>Aim Directly</span></div>
+          <div class="control-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Flux Pulse</span></div>
+          <div class="control-item"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></div>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">INITIATE CONTAINMENT</button>
+        <p class="high-score-line">BEST SCORE: <span id="start-high-score">0</span></p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="panel compact">
+        <h2 class="modal-title">CONTAINMENT PAUSED</h2>
+        <div class="button-stack">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay hidden">
+      <div class="panel compact">
+        <p class="eyebrow danger">CORE BREACH DETECTED</p>
+        <h2 class="modal-title">GAME OVER</h2>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="final-score" class="hud-value large">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="hud-label">HIGH SCORE</span>
+            <span id="final-high" class="hud-value large accent">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="hud-label">WAVE REACHED</span>
+            <span id="final-wave" class="hud-value">1</span>
+          </div>
+          <div class="summary-item">
+            <span class="hud-label">MAX COMBO</span>
+            <span id="final-combo" class="hud-value">x1</span>
+          </div>
+        </div>
+        <button id="btn-restart" class="primary-btn" type="button">RE-STABILIZE CORE</button>
+      </div>
+    </section>
+
+    <!-- Mobile Touch Bar -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <button id="btn-touch-pulse" class="pulse-btn" type="button">FLUX PULSE</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
