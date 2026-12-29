@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { AudioEngine } from './audio.js';
 import { InputController } from './input.js';
 import { Gyroscope } from './gyroscope.js';
+import { ParticleTrailSystem } from './particle-trails.js';
 import { WaveSpawner } from './spawner.js';
 import { clamp, loadHighScore, randRange, saveHighScore } from './utils.js';
 
@@ -13,6 +14,7 @@ export class Game {
     this.input = new InputController(canvas);
     this.gyro = new Gyroscope();
     this.spawner = new WaveSpawner();
+    this.particleTrails = new ParticleTrailSystem();
     this.isotopes = [];
 
     this.width = window.innerWidth;
@@ -96,6 +98,7 @@ export class Game {
   resetRun() {
     this.gyro.reset();
     this.spawner.reset();
+    this.particleTrails.reset();
     this.isotopes = [];
     this.countdown = CONFIG.RUN_START_TIME;
     this.score = 0;
@@ -180,6 +183,7 @@ export class Game {
     }
 
     this.gyro.update(dt, this.input, this.cx, this.cy);
+    this.particleTrails.update(dt, this.cx, this.cy);
 
     if (this.input.consumePulse()) {
       if (this.gyro.triggerPulse()) {
@@ -203,7 +207,10 @@ export class Game {
         captureAngle: this.gyro.angle,
         magnetActive: this.overdriveTimer > 0,
       });
-      if (!isotope.dead) this._resolveRingCrossings(isotope);
+      if (!isotope.dead) {
+        const obstructed = this.particleTrails.obstruct(isotope);
+        if (!obstructed) this._resolveRingCrossings(isotope);
+      }
     }
     this.isotopes = this.isotopes.filter((isotope) => !isotope.dead);
 
@@ -219,6 +226,7 @@ export class Game {
     ctx.clearRect(0, 0, this.width, this.height);
 
     this._renderBackground(ctx);
+    this.particleTrails.draw(ctx);
     for (const isotope of this.isotopes) isotope.draw(ctx);
     this._renderCore(ctx);
     this.gyro.draw(ctx, this.cx, this.cy, {
