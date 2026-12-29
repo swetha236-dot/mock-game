@@ -65,7 +65,14 @@
 
     <!-- Title / Start Overlay -->
     <section id="overlay-start" class="overlay">
-      <div class="panel">
+      <div class="panel panel-start">
+        <div class="cyclotron-rings" aria-hidden="true">
+          <span class="cyclotron-orbit orbit-one"></span>
+          <span class="cyclotron-orbit orbit-two"></span>
+          <span class="cyclotron-orbit orbit-three"></span>
+          <span class="cyclotron-core"></span>
+        </div>
+        <div class="system-status"><span class="status-light"></span> REACTOR ONLINE</div>
         <p class="eyebrow">REACTOR CONTAINMENT PROTOCOL</p>
         <h1 class="title">ISOTOPE<br /><span>GYROSCOPE</span></h1>
         <p class="subtitle">
@@ -74,10 +81,22 @@
         </p>
 
         <div class="controls-grid">
-          <div class="control-item"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd><span>Rotate Gimbal</span></div>
-          <div class="control-item"><kbd>Mouse</kbd> / <kbd>Touch</kbd><span>Aim Directly</span></div>
-          <div class="control-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Flux Pulse</span></div>
-          <div class="control-item"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></div>
+          <div class="control-item">
+            <span class="control-keys"><kbd>A</kbd><kbd>D</kbd><span>or</span><kbd>←</kbd><kbd>→</kbd></span>
+            <span class="control-label">Rotate Gimbal</span>
+          </div>
+          <div class="control-item">
+            <span class="control-keys"><kbd>Mouse</kbd><span>/</span><kbd>Touch</kbd></span>
+            <span class="control-label">Aim Directly</span>
+          </div>
+          <div class="control-item">
+            <span class="control-keys"><kbd>Space</kbd><span>/</span><kbd>Shift</kbd></span>
+            <span class="control-label">Flux Pulse</span>
+          </div>
+          <div class="control-item">
+            <span class="control-keys"><kbd>P</kbd><span>/</span><kbd>Esc</kbd></span>
+            <span class="control-label">Pause</span>
+          </div>
         </div>
 
         <button id="btn-start" class="primary-btn" type="button">INITIATE CONTAINMENT</button>
