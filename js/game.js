@@ -19,6 +19,12 @@ export class Game {
     this.isotopes = [];
     this.tutorialActive = false;
     this.tutorialTarget = null;
+    this.level2Active = false;
+    this.level2Targets = [];
+    this.level2PendingTarget = null;
+    this.level2SpawnTimer = 0;
+    this.level2TargetDistance = 0;
+    this.level2CleanPasses = 0;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -105,6 +111,12 @@ export class Game {
     this.spawner.reset();
     this.particleTrails.reset({ tutorialMode: true });
     this.tutorialActive = true;
+    this.level2Active = false;
+    this.level2Targets = [];
+    this.level2PendingTarget = null;
+    this.level2SpawnTimer = 0;
+    this.level2TargetDistance = 0;
+    this.level2CleanPasses = 0;
     const defaultTargetDistance =
       this.gyro.outerRadius +
       CONFIG.ISOTOPES.stable.radius +
@@ -220,13 +232,21 @@ export class Game {
     this.gyro.update(dt, this.input, this.cx, this.cy);
     this.particleTrails.update(dt, this.cx, this.cy);
 
+    if (this.level2Active && this.level2PendingTarget) {
+      this.level2SpawnTimer -= dt;
+      if (this.level2SpawnTimer <= 0) {
+        this.isotopes.push(this.level2PendingTarget);
+        this.level2PendingTarget = null;
+      }
+    }
+
     if (this.input.consumePulse()) {
       if (this.gyro.triggerPulse()) {
         this.audio.playPulse();
       }
     }
 
-    if (!this.tutorialActive) {
+    if (!this.tutorialActive && !this.level2Active) {
       this.waveTimer += dt;
       while (this.waveTimer >= CONFIG.WAVE_DURATION) {
         this.waveTimer -= CONFIG.WAVE_DURATION;
@@ -235,7 +255,7 @@ export class Game {
       }
     }
 
-    if (!this.tutorialActive) {
+    if (!this.tutorialActive && !this.level2Active) {
       this.isotopes.push(
         ...this.spawner.update(dt, this.width, this.height, this.cx, this.cy, this.wave)
       );
@@ -268,6 +288,13 @@ export class Game {
       }
     }
     this.isotopes = this.isotopes.filter((isotope) => !isotope.dead);
+    if (
+      this.level2Active &&
+      this.level2Targets.length > 0 &&
+      this.level2Targets.every((target) => target.dead)
+    ) {
+      this._finishLevelTwo();
+    }
 
     if (this.countdown === 0 || this.stability <= 0) {
       this.triggerGameOver();
@@ -366,10 +393,12 @@ export class Game {
 
   _registerCleanPass(isotope, deflected) {
     const tutorialCompleted = this.tutorialActive && isotope === this.tutorialTarget;
+    const level2Target = this.level2Active && this.level2Targets.includes(isotope);
     this.combo = this.comboTimer > 0 ? this.combo + 1 : 1;
     this.comboTimer = CONFIG.COMBO_DECAY_TIME;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.score += isotope.score * this.combo;
+    if (level2Target) this.level2CleanPasses += 1;
     this.countdown += CONFIG.CLEAN_PASS_TIME_BONUS;
     this.overdrive = Math.min(CONFIG.OVERDRIVE_MAX, this.overdrive + isotope.overdriveGain);
 
@@ -384,7 +413,7 @@ export class Game {
     if (tutorialCompleted) this._finishTutorial(true);
     this._showFeedback(
       tutorialCompleted
-        ? `LEVEL 1 CLEAR  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`
+        ? `LEVEL 1 CLEAR  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  //  LEVEL 2 ACTIVE`
         : `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
       deflected ? 'deflect' : 'clean'
     );
@@ -395,12 +424,69 @@ export class Game {
     if (!this.tutorialActive) return;
     this.tutorialActive = false;
     this.tutorialTarget = null;
+    this.gyro.platform.setTutorialMode(false);
+    this.particleTrails.setTutorialMode(false);
+    this._beginLevelTwo();
+    if (completed) this.audio.playWave();
+  }
+
+  _beginLevelTwo() {
+    this.level2Active = true;
+    this.level2CleanPasses = 0;
     this.wave = 2;
     this.waveTimer = 0;
     this.spawner.reset();
-    this.gyro.platform.setTutorialMode(false);
-    this.particleTrails.setTutorialMode(false);
-    if (completed) this.audio.playWave();
+    this.gyro.platform.setLevelTwoMode(true);
+    this.particleTrails.setLevelTwoMode(true);
+
+    const radius = CONFIG.ISOTOPES.stable.radius;
+    const gateDistance = this.gyro.innerRadius + radius;
+    this.level2TargetDistance = Math.max(
+      gateDistance + 1,
+      Math.min(
+        this.width * 0.46,
+        this.height * 0.42,
+        gateDistance + CONFIG.LEVEL2_TARGET_LEAD_DISTANCE
+      )
+    );
+    const targetSpeed =
+      (this.level2TargetDistance - gateDistance) / CONFIG.LEVEL2_TARGET_TIME_TO_GATE;
+    const targets = [-Math.PI / 2, Math.PI / 2].map((angle) => {
+      const target = new Isotope({
+        x: this.cx + Math.cos(angle) * this.level2TargetDistance,
+        y: this.cy + Math.sin(angle) * this.level2TargetDistance,
+        vx: -Math.cos(angle) * targetSpeed,
+        vy: -Math.sin(angle) * targetSpeed,
+        type: 'stable',
+      });
+      return target;
+    });
+
+    this.level2Targets = targets;
+    this.level2PendingTarget = targets[1];
+    this.level2SpawnTimer = CONFIG.LEVEL2_TARGET_STAGGER;
+    this.isotopes = [targets[0]];
+    this._showFeedback('LEVEL 2  //  ALIGN BOTH SPLIT LANES', 'obstacle');
+    this._syncHUD();
+  }
+
+  _finishLevelTwo() {
+    const cleanPasses = this.level2CleanPasses;
+    this.level2Active = false;
+    this.level2Targets = [];
+    this.level2PendingTarget = null;
+    this.level2SpawnTimer = 0;
+    this.level2TargetDistance = 0;
+    this.wave = 3;
+    this.waveTimer = 0;
+    this.spawner.reset();
+    this.gyro.platform.setLevelTwoMode(false);
+    this.particleTrails.setLevelTwoMode(false);
+    this._showFeedback(
+      `LEVEL 2 RESOLVED  ${cleanPasses}/2 CLEAN`,
+      cleanPasses === 2 ? 'clean' : 'miss'
+    );
+    this._syncHUD();
   }
 
   _showFeedback(message, kind) {
@@ -440,7 +526,8 @@ export class Game {
     document.getElementById('hud-score').textContent = String(this.score);
     document.getElementById('hud-high').textContent = String(this.highScore);
     document.getElementById('hud-combo').textContent = `x${Math.max(1, this.combo)}`;
-    document.getElementById('hud-wave-label').textContent = this.tutorialActive ? 'LEVEL' : 'WAVE';
+    document.getElementById('hud-wave-label').textContent =
+      this.tutorialActive || this.level2Active ? 'LEVEL' : 'WAVE';
     document.getElementById('hud-wave').textContent = String(this.wave);
     document.getElementById('hud-stability-fill').style.width =
       `${clamp(this.stability / CONFIG.MAX_STABILITY, 0, 1) * 100}%`;
@@ -496,6 +583,8 @@ export class Game {
     }
     ctx.restore();
 
+    if (this.level2Active) this._renderLevelTwoLanes(ctx);
+
     for (const s of this.stars) {
       const twinkle = 0.55 + 0.45 * Math.sin(this.time * s.speed + s.x * 12);
       ctx.fillStyle = `rgba(180, 225, 255, ${s.alpha * twinkle})`;
@@ -503,6 +592,40 @@ export class Game {
       ctx.arc(s.x * this.width, s.y * this.height, s.size, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  _renderLevelTwoLanes(ctx) {
+    const lanes = [
+      { angle: -Math.PI / 2, label: 'LANE A', color: CONFIG.COLORS.cyan },
+      { angle: Math.PI / 2, label: 'LANE B', color: CONFIG.COLORS.violet },
+    ];
+    const laneStart = this.gyro.innerRadius + 14;
+    const labelRadius = laneStart + (this.level2TargetDistance - laneStart) * 0.55;
+
+    ctx.save();
+    ctx.translate(this.cx, this.cy);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 8]);
+    for (const lane of lanes) {
+      const x = Math.cos(lane.angle);
+      const y = Math.sin(lane.angle);
+      ctx.strokeStyle = lane.color;
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.moveTo(x * laneStart, y * laneStart);
+      ctx.lineTo(x * this.level2TargetDistance, y * this.level2TargetDistance);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = lane.color;
+      ctx.font = '700 10px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lane.label, 12, y * labelRadius);
+      ctx.setLineDash([6, 8]);
+    }
+    ctx.restore();
   }
 
   _renderCore(ctx) {

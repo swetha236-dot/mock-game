@@ -9,6 +9,7 @@ export class ParticleTrailSystem {
 
   reset({ tutorialMode = false } = {}) {
     this.tutorialMode = tutorialMode;
+    this.level2Mode = false;
     this.tutorialObstacleSpawned = false;
     this.trails = [];
     this.spawnTimer = tutorialMode
@@ -18,12 +19,22 @@ export class ParticleTrailSystem {
 
   setTutorialMode(tutorialMode) {
     this.tutorialMode = tutorialMode;
+    this.level2Mode = false;
     if (!tutorialMode && this.tutorialObstacleSpawned) {
       this.spawnTimer = randRange(
         CONFIG.PARTICLE_TRAIL_SPAWN_MIN,
         CONFIG.PARTICLE_TRAIL_SPAWN_MAX
       );
     }
+  }
+
+  setLevelTwoMode(active) {
+    this.tutorialMode = false;
+    this.level2Mode = active;
+    this.tutorialObstacleSpawned = false;
+    this.spawnTimer = active
+      ? randRange(CONFIG.LEVEL2_PARTICLE_SPAWN_MIN, CONFIG.LEVEL2_PARTICLE_SPAWN_MAX)
+      : randRange(CONFIG.PARTICLE_TRAIL_SPAWN_MIN, CONFIG.PARTICLE_TRAIL_SPAWN_MAX);
   }
 
   update(dt, cx, cy) {
@@ -34,10 +45,13 @@ export class ParticleTrailSystem {
         this.tutorialObstacleSpawned = true;
         this.spawnTimer = Infinity;
       } else {
-        this.spawnTimer = randRange(
-          CONFIG.PARTICLE_TRAIL_SPAWN_MIN,
-          CONFIG.PARTICLE_TRAIL_SPAWN_MAX
-        );
+        const spawnMin = this.level2Mode
+          ? CONFIG.LEVEL2_PARTICLE_SPAWN_MIN
+          : CONFIG.PARTICLE_TRAIL_SPAWN_MIN;
+        const spawnMax = this.level2Mode
+          ? CONFIG.LEVEL2_PARTICLE_SPAWN_MAX
+          : CONFIG.PARTICLE_TRAIL_SPAWN_MAX;
+        this.spawnTimer = randRange(spawnMin, spawnMax);
       }
     }
 

@@ -8,6 +8,7 @@ export class TiltingPlatform {
 
   reset({ tutorialMode = false } = {}) {
     this.tutorialMode = tutorialMode;
+    this.level2Mode = false;
     this.tiltX = 0;
     this.tiltY = 0;
     this.velocityX = 0;
@@ -19,8 +20,17 @@ export class TiltingPlatform {
 
   setTutorialMode(tutorialMode) {
     this.tutorialMode = tutorialMode;
+    this.level2Mode = false;
     this.joltTimer = tutorialMode
       ? CONFIG.LEVEL1_FIRST_JOLT_DELAY
+      : randRange(CONFIG.PLATFORM_JOLT_INTERVAL_MIN, CONFIG.PLATFORM_JOLT_INTERVAL_MAX);
+  }
+
+  setLevelTwoMode(active) {
+    this.tutorialMode = false;
+    this.level2Mode = active;
+    this.joltTimer = active
+      ? randRange(CONFIG.LEVEL2_JOLT_INTERVAL_MIN, CONFIG.LEVEL2_JOLT_INTERVAL_MAX)
       : randRange(CONFIG.PLATFORM_JOLT_INTERVAL_MIN, CONFIG.PLATFORM_JOLT_INTERVAL_MAX);
   }
 
@@ -35,15 +45,21 @@ export class TiltingPlatform {
       const direction = randRange(0, Math.PI * 2);
       const baseStrength = this.tutorialMode
         ? CONFIG.LEVEL1_JOLT_STRENGTH
-        : CONFIG.PLATFORM_JOLT_STRENGTH;
+        : this.level2Mode
+          ? CONFIG.LEVEL2_JOLT_STRENGTH
+          : CONFIG.PLATFORM_JOLT_STRENGTH;
       const strength = randRange(baseStrength * 0.55, baseStrength);
       this.applyJolt(Math.cos(direction) * strength, Math.sin(direction) * strength);
       const intervalMin = this.tutorialMode
         ? CONFIG.LEVEL1_JOLT_INTERVAL_MIN
-        : CONFIG.PLATFORM_JOLT_INTERVAL_MIN;
+        : this.level2Mode
+          ? CONFIG.LEVEL2_JOLT_INTERVAL_MIN
+          : CONFIG.PLATFORM_JOLT_INTERVAL_MIN;
       const intervalMax = this.tutorialMode
         ? CONFIG.LEVEL1_JOLT_INTERVAL_MAX
-        : CONFIG.PLATFORM_JOLT_INTERVAL_MAX;
+        : this.level2Mode
+          ? CONFIG.LEVEL2_JOLT_INTERVAL_MAX
+          : CONFIG.PLATFORM_JOLT_INTERVAL_MAX;
       this.joltTimer = randRange(intervalMin, intervalMax);
     }
 
