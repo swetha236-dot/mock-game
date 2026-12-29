@@ -1,12 +1,15 @@
 import { CONFIG } from './config.js';
+import { TiltingPlatform } from './tilting-platform.js';
 import { angleDiff, clamp, lerpAngle, normalizeAngle } from './utils.js';
 
 export class Gyroscope {
   constructor() {
+    this.platform = new TiltingPlatform();
     this.reset();
   }
 
   reset() {
+    this.platform.reset();
     this.angle = -Math.PI / 2;
     this.innerRadius = CONFIG.GIMBAL_RADIUS;
     this.outerRadius = CONFIG.GIMBAL_OUTER_RADIUS;
@@ -45,6 +48,7 @@ export class Gyroscope {
   }
 
   update(dt, input, cx, cy) {
+    this.platform.update(dt, input, cx, cy);
     const previousAngle = this.angle;
     const axis = input.getRotationAxis();
     if (axis !== 0) {
@@ -105,6 +109,7 @@ export class Gyroscope {
   }
 
   draw(ctx, cx, cy, { shieldActive = false, overdriveActive = false, time = 0 } = {}) {
+    this.platform.draw(ctx, cx, cy, time);
     ctx.save();
     ctx.translate(cx, cy);
 

@@ -1,0 +1,90 @@
+import { CONFIG } from './config.js';
+import { clamp, randRange } from './utils.js';
+
+export class TiltingPlatform {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.tiltX = 0;
+    this.tiltY = 0;
+    this.velocityX = 0;
+    this.velocityY = 0;
+    this.joltTimer = randRange(CONFIG.PLATFORM_JOLT_INTERVAL_MIN, CONFIG.PLATFORM_JOLT_INTERVAL_MAX);
+  }
+
+  applyJolt(x, y) {
+    this.velocityX = clamp(this.velocityX + x, -2, 2);
+    this.velocityY = clamp(this.velocityY + y, -2, 2);
+  }
+
+  update(dt, input, cx, cy) {
+    this.joltTimer -= dt;
+    if (this.joltTimer <= 0) {
+      const direction = randRange(0, Math.PI * 2);
+      const strength = randRange(CONFIG.PLATFORM_JOLT_STRENGTH * 0.55, CONFIG.PLATFORM_JOLT_STRENGTH);
+      this.applyJolt(Math.cos(direction) * strength, Math.sin(direction) * strength);
+      this.joltTimer = randRange(CONFIG.PLATFORM_JOLT_INTERVAL_MIN, CONFIG.PLATFORM_JOLT_INTERVAL_MAX);
+    }
+
+    const axis = input.getRotationAxis();
+    const aiming = input.getTargetAngle(cx, cy) !== null;
+    const correcting = axis !== 0 || aiming;
+    const damping = CONFIG.PLATFORM_DAMPING + (correcting ? CONFIG.PLATFORM_CORRECTION : 0);
+    const correction = correcting ? CONFIG.PLATFORM_CORRECTION : 0;
+
+    this.velocityX += (-CONFIG.PLATFORM_SPRING * this.tiltX - damping * this.velocityX - correction * this.tiltX) * dt;
+    this.velocityY += (-CONFIG.PLATFORM_SPRING * this.tiltY - damping * this.velocityY - correction * this.tiltY) * dt;
+    this.tiltX += this.velocityX * dt;
+    this.tiltY += this.velocityY * dt;
+
+    if (Math.abs(this.tiltX) > CONFIG.PLATFORM_MAX_TILT) {
+      this.tiltX = Math.sign(this.tiltX) * CONFIG.PLATFORM_MAX_TILT;
+      this.velocityX = 0;
+    }
+    if (Math.abs(this.tiltY) > CONFIG.PLATFORM_MAX_TILT) {
+      this.tiltY = Math.sign(this.tiltY) * CONFIG.PLATFORM_MAX_TILT;
+      this.velocityY = 0;
+    }
+  }
+
+  draw(ctx, cx, cy, time = 0) {
+    const tilt = Math.hypot(this.tiltX, this.tiltY);
+    const pulse = 0.1 + Math.min(tilt / CONFIG.PLATFORM_MAX_TILT, 1) * 0.15;
+    const color = tilt > CONFIG.PLATFORM_MAX_TILT * 0.65 ? CONFIG.COLORS.amber : CONFIG.COLORS.cyan;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.tiltX * 0.28);
+    ctx.transform(1, this.tiltY * 0.16, 0, 1, 0, 0);
+    ctx.scale(1, 0.42 + Math.min(tilt, CONFIG.PLATFORM_MAX_TILT) * 0.1);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, CONFIG.GIMBAL_OUTER_RADIUS + 27, CONFIG.GIMBAL_OUTER_RADIUS + 27, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = pulse * 0.55;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, CONFIG.GIMBAL_OUTER_RADIUS + 37, CONFIG.GIMBAL_OUTER_RADIUS + 37, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.5 + Math.min(tilt / CONFIG.PLATFORM_MAX_TILT, 1) * 0.5;
+    ctx.fillStyle = color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(
+      Math.cos(time * 0.4) * (CONFIG.GIMBAL_OUTER_RADIUS + 27),
+      Math.sin(time * 0.4) * (CONFIG.GIMBAL_OUTER_RADIUS + 27),
+      3,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+}
