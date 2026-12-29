@@ -36,6 +36,8 @@ export class Game {
     this.stability = CONFIG.MAX_STABILITY;
     this.overdrive = 0;
     this.overdriveTimer = 0;
+    this.feedbackTimer = 0;
+    this.damageFlash = 0;
 
     this.stars = this._createStars(80);
     this._rafId = null;
@@ -110,6 +112,9 @@ export class Game {
     this.stability = CONFIG.MAX_STABILITY;
     this.overdrive = 0;
     this.overdriveTimer = 0;
+    this.feedbackTimer = 0;
+    this.damageFlash = 0;
+    document.getElementById('game-feedback').classList.add('hidden');
     this._displayedCountdown = -1;
   }
 
@@ -181,6 +186,13 @@ export class Game {
     if (this.overdriveTimer > 0) {
       this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
     }
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+      if (this.feedbackTimer === 0) {
+        document.getElementById('game-feedback').classList.add('hidden');
+      }
+    }
+    this.damageFlash = Math.max(0, this.damageFlash - dt * 3.5);
 
     this.gyro.update(dt, this.input, this.cx, this.cy);
     this.particleTrails.update(dt, this.cx, this.cy);
@@ -209,7 +221,20 @@ export class Game {
       });
       if (!isotope.dead) {
         const obstructed = this.particleTrails.obstruct(isotope);
-        if (!obstructed) this._resolveRingCrossings(isotope);
+        if (obstructed) {
+          this.stability = Math.max(0, this.stability - CONFIG.PARTICLE_TRAIL_DAMAGE);
+          this.combo = 0;
+          this.comboTimer = 0;
+          this.damageFlash = 1;
+          this._showFeedback(
+            `DEBRIS IMPACT  -${CONFIG.PARTICLE_TRAIL_DAMAGE} STABILITY`,
+            'obstacle'
+          );
+          this.audio.playDamage();
+          this._syncHUD();
+        } else {
+          this._resolveRingCrossings(isotope);
+        }
       }
     }
     this.isotopes = this.isotopes.filter((isotope) => !isotope.dead);
@@ -233,6 +258,10 @@ export class Game {
       overdriveActive: this.overdriveTimer > 0,
       time: this.time,
     });
+    if (this.damageFlash > 0) {
+      ctx.fillStyle = `rgba(255, 59, 92, ${this.damageFlash * 0.16})`;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
   }
 
   _inwardCrossingAngle(isotope, radius) {
@@ -264,7 +293,10 @@ export class Game {
   }
 
   _resolveRingCrossings(isotope) {
-    const deflectAngle = this._inwardCrossingAngle(isotope, this.gyro.outerRadius);
+    const deflectAngle = this._inwardCrossingAngle(
+      isotope,
+      this.gyro.outerRadius + isotope.radius
+    );
     if (
       deflectAngle !== null &&
       isotope.type === 'volatile' &&
@@ -276,7 +308,10 @@ export class Game {
       return;
     }
 
-    const captureAngle = this._inwardCrossingAngle(isotope, this.gyro.innerRadius);
+    const captureAngle = this._inwardCrossingAngle(
+      isotope,
+      this.gyro.innerRadius + isotope.radius
+    );
     if (captureAngle === null) return;
 
     if (isotope.type !== 'volatile' && this.gyro.isInCaptureArc(captureAngle)) {
@@ -290,6 +325,8 @@ export class Game {
     this.stability = Math.max(0, this.stability - isotope.damage);
     this.combo = 0;
     this.comboTimer = 0;
+    this.damageFlash = 1;
+    this._showFeedback(`MISALIGNED PASS  -${isotope.damage} STABILITY`, 'miss');
     this.audio.playDamage();
     this._syncHUD();
   }
@@ -310,7 +347,19 @@ export class Game {
     if (isotope.type === 'gold') this.audio.playGold();
     else if (deflected) this.audio.playDeflect();
     else this.audio.playCapture(this.combo);
+    this._showFeedback(
+      `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
+      deflected ? 'deflect' : 'clean'
+    );
     this._syncHUD();
+  }
+
+  _showFeedback(message, kind) {
+    const feedback = document.getElementById('game-feedback');
+    feedback.textContent = message;
+    feedback.dataset.kind = kind;
+    feedback.classList.remove('hidden');
+    this.feedbackTimer = 2.2;
   }
 
   _syncUI() {
