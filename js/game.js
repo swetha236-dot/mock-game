@@ -131,18 +131,22 @@ export class Game {
       this.gyro.outerRadius +
       CONFIG.ISOTOPES.stable.radius +
       CONFIG.LEVEL1_TARGET_DISTANCE;
-    const minimumLeadDistance =
-      this.gyro.innerRadius +
-      CONFIG.ISOTOPES.stable.radius +
-      CONFIG.LEVEL1_TARGET_SPEED * 0.9;
     const targetDistance = Math.min(
       defaultTargetDistance,
-      Math.max(minimumLeadDistance, this.width * 0.46)
+      Math.max(
+        this.gyro.innerRadius + CONFIG.ISOTOPES.stable.radius + 1,
+        this.width * 0.46
+      )
+    );
+    const targetSpeed = Math.min(
+      CONFIG.LEVEL1_TARGET_SPEED,
+      (targetDistance - this.gyro.innerRadius - CONFIG.ISOTOPES.stable.radius) /
+        CONFIG.LEVEL1_TARGET_TIME_TO_GATE
     );
     this.tutorialTarget = new Isotope({
       x: this.cx + targetDistance,
       y: this.cy,
-      vx: -CONFIG.LEVEL1_TARGET_SPEED,
+      vx: -targetSpeed,
       vy: 0,
       type: 'stable',
     });
@@ -209,6 +213,7 @@ export class Game {
     if (nextLevel !== 'level2' && nextLevel !== 'wave3') return;
     this.pendingLevelAdvance = null;
     this.state = 'playing';
+    if (nextLevel === 'level2') this._syncUI();
     if (nextLevel === 'level2') {
       this._beginLevelTwo();
     } else if (nextLevel === 'wave3') {
@@ -563,12 +568,15 @@ export class Game {
 
     const radius = CONFIG.ISOTOPES.stable.radius;
     const gateDistance = this.gyro.innerRadius + radius;
+    const hudBottom = document.getElementById('hud').getBoundingClientRect().bottom;
+    const hudClearDistance = Math.max(gateDistance + 1, this.cy - hudBottom - radius - 8);
     this.level2TargetDistance = Math.max(
       gateDistance + 1,
       Math.min(
         this.width * 0.46,
         this.height * 0.42,
-        gateDistance + CONFIG.LEVEL2_TARGET_LEAD_DISTANCE
+        gateDistance + CONFIG.LEVEL2_TARGET_LEAD_DISTANCE,
+        hudClearDistance
       )
     );
     const targetSpeed =

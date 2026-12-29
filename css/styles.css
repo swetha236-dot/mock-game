@@ -547,6 +547,18 @@ body {
   }
 }
 
+@media (max-height: 520px) {
+  .overlay {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .panel.compact {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
