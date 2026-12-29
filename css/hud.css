@@ -1,0 +1,222 @@
+.hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(4, 8, 18, 0.85), rgba(4, 8, 18, 0));
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  pointer-events: auto;
+}
+
+.hud-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+.hud-value {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.hud-value.muted {
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.hud-value.accent {
+  color: var(--amber);
+}
+
+.hud-value.large {
+  font-size: 1.65rem;
+}
+
+.stability-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 132px;
+}
+
+.stability-bar {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.stability-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--emerald), var(--cyan));
+  box-shadow: 0 0 12px rgba(34, 243, 255, 0.45);
+  transition: width 0.12s ease-out;
+}
+
+.stability-bar.overdrive .stability-fill {
+  width: 0%;
+  background: linear-gradient(90deg, var(--amber), var(--magenta));
+  box-shadow: 0 0 12px rgba(255, 46, 136, 0.5);
+}
+
+.hud-powerups {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.powerup-pill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(10, 20, 38, 0.85);
+  border: 1px solid currentColor;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(9, 18, 34, 0.8);
+  color: var(--text-main);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(34, 243, 255, 0.14);
+  border-color: rgba(34, 243, 255, 0.45);
+}
+
+.icon-btn:active {
+  transform: scale(0.95);
+}
+
+/* Boss Health Bar */
+.boss-bar {
+  position: fixed;
+  top: 4.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 86vw);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+
+.boss-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--crimson);
+  text-shadow: 0 0 12px rgba(255, 59, 92, 0.55);
+}
+
+.boss-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 59, 92, 0.14);
+  border: 1px solid rgba(255, 59, 92, 0.45);
+  overflow: hidden;
+}
+
+.boss-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--crimson), var(--magenta));
+  box-shadow: 0 0 14px rgba(255, 59, 92, 0.6);
+  transition: width 0.1s linear;
+}
+
+/* Mobile Touch Controls */
+.mobile-controls {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  pointer-events: auto;
+}
+
+.pulse-btn {
+  padding: 0.78rem 1.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 243, 255, 0.6);
+  background: rgba(7, 20, 38, 0.85);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  box-shadow: 0 0 22px rgba(34, 243, 255, 0.25);
+  cursor: pointer;
+}
+
+.pulse-btn:active {
+  transform: scale(0.96);
+  background: rgba(34, 243, 255, 0.22);
+}
+
+@media (max-width: 720px) {
+  .hud {
+    flex-wrap: wrap;
+    padding: 0.7rem 0.85rem;
+    gap: 0.6rem;
+  }
+
+  .hud-center {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stability-wrap {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .boss-bar {
+    top: 6.4rem;
+  }
+}
