@@ -20,6 +20,8 @@ export const CONFIG = {
   PLATFORM_JOLT_STRENGTH: 0.48,
   PULSE_COOLDOWN: 3.2,
   PULSE_RADIUS: 240,
+  RUN_START_TIME: 60,
+  CLEAN_PASS_TIME_BONUS: 2,
 
   // Player stability & overdrive
   MAX_STABILITY: 100,

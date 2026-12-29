@@ -2,7 +2,8 @@ import { CONFIG } from './config.js';
 import { AudioEngine } from './audio.js';
 import { InputController } from './input.js';
 import { Gyroscope } from './gyroscope.js';
-import { loadHighScore, randRange, saveHighScore } from './utils.js';
+import { WaveSpawner } from './spawner.js';
+import { clamp, loadHighScore, randRange, saveHighScore } from './utils.js';
 
 export class Game {
   constructor(canvas) {
@@ -11,6 +12,8 @@ export class Game {
     this.audio = new AudioEngine();
     this.input = new InputController(canvas);
     this.gyro = new Gyroscope();
+    this.spawner = new WaveSpawner();
+    this.isotopes = [];
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -19,10 +22,12 @@ export class Game {
 
     this.state = 'start';
     this.time = 0;
+    this.countdown = CONFIG.RUN_START_TIME;
+    this._displayedCountdown = -1;
     this.score = 0;
     this.highScore = loadHighScore(CONFIG.STORAGE_KEY);
-    this.combo = 1;
-    this.maxCombo = 1;
+    this.combo = 0;
+    this.maxCombo = 0;
     this.comboTimer = 0;
     this.wave = 1;
     this.waveTimer = 0;
@@ -39,6 +44,7 @@ export class Game {
     this._loop = this._loop.bind(this);
     window.addEventListener('resize', this._onResize);
     this.resize();
+    this._syncUI();
   }
 
   _createStars(count) {
@@ -84,30 +90,37 @@ export class Game {
     this.audio.unlock();
     this.resetRun();
     this.state = 'playing';
+    this._syncUI();
   }
 
   resetRun() {
     this.gyro.reset();
+    this.spawner.reset();
+    this.isotopes = [];
+    this.countdown = CONFIG.RUN_START_TIME;
     this.score = 0;
-    this.combo = 1;
-    this.maxCombo = 1;
+    this.combo = 0;
+    this.maxCombo = 0;
     this.comboTimer = 0;
     this.wave = 1;
     this.waveTimer = 0;
     this.stability = CONFIG.MAX_STABILITY;
     this.overdrive = 0;
     this.overdriveTimer = 0;
+    this._displayedCountdown = -1;
   }
 
   pauseGame() {
     if (this.state === 'playing') {
       this.state = 'paused';
+      this._syncUI();
     }
   }
 
   resumeGame() {
     if (this.state === 'paused') {
       this.state = 'playing';
+      this._syncUI();
     }
   }
 
@@ -118,6 +131,12 @@ export class Game {
       saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
     }
     this.audio.playGameOver();
+    this._syncUI();
+  }
+
+  toggleMute() {
+    this.audio.toggleMute();
+    this._syncHUD();
   }
 
   _loop(now) {
@@ -125,7 +144,7 @@ export class Game {
     this._lastTime = now;
 
     if (this.input.consumeMute()) {
-      this.audio.toggleMute();
+      this.toggleMute();
     }
     if (this.input.consumePause()) {
       if (this.state === 'playing') this.pauseGame();
@@ -134,7 +153,7 @@ export class Game {
 
     if (this.state === 'playing') {
       this._accumulator += rawDt;
-      while (this._accumulator >= CONFIG.FIXED_DT) {
+      while (this._accumulator >= CONFIG.FIXED_DT && this.state === 'playing') {
         this.update(CONFIG.FIXED_DT);
         this._accumulator -= CONFIG.FIXED_DT;
       }
@@ -148,12 +167,50 @@ export class Game {
 
   update(dt) {
     this.time += dt;
+    this.countdown = Math.max(0, this.countdown - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) {
+        this.combo = 0;
+        this._syncHUD();
+      }
+    }
+    if (this.overdriveTimer > 0) {
+      this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
+    }
+
     this.gyro.update(dt, this.input, this.cx, this.cy);
 
     if (this.input.consumePulse()) {
       if (this.gyro.triggerPulse()) {
         this.audio.playPulse();
       }
+    }
+
+    this.waveTimer += dt;
+    while (this.waveTimer >= CONFIG.WAVE_DURATION) {
+      this.waveTimer -= CONFIG.WAVE_DURATION;
+      this.wave += 1;
+      this.audio.playWave();
+    }
+
+    this.isotopes.push(
+      ...this.spawner.update(dt, this.width, this.height, this.cx, this.cy, this.wave)
+    );
+    for (const isotope of this.isotopes) {
+      if (isotope.dead) continue;
+      isotope.update(dt, this.cx, this.cy, {
+        captureAngle: this.gyro.angle,
+        magnetActive: this.overdriveTimer > 0,
+      });
+      if (!isotope.dead) this._resolveRingCrossings(isotope);
+    }
+    this.isotopes = this.isotopes.filter((isotope) => !isotope.dead);
+
+    if (this.countdown === 0 || this.stability <= 0) {
+      this.triggerGameOver();
+    } else if (Math.ceil(this.countdown) !== this._displayedCountdown) {
+      this._syncHUD();
     }
   }
 
@@ -162,11 +219,139 @@ export class Game {
     ctx.clearRect(0, 0, this.width, this.height);
 
     this._renderBackground(ctx);
+    for (const isotope of this.isotopes) isotope.draw(ctx);
     this._renderCore(ctx);
     this.gyro.draw(ctx, this.cx, this.cy, {
       overdriveActive: this.overdriveTimer > 0,
       time: this.time,
     });
+  }
+
+  _inwardCrossingAngle(isotope, radius) {
+    const startX = isotope.previousX - this.cx;
+    const startY = isotope.previousY - this.cy;
+    const deltaX = isotope.x - isotope.previousX;
+    const deltaY = isotope.y - isotope.previousY;
+    const endX = startX + deltaX;
+    const endY = startY + deltaY;
+    const radiusSquared = radius * radius;
+
+    if (
+      startX * startX + startY * startY <= radiusSquared ||
+      endX * endX + endY * endY > radiusSquared
+    ) {
+      return null;
+    }
+
+    const a = deltaX * deltaX + deltaY * deltaY;
+    if (a === 0) return null;
+    const b = 2 * (startX * deltaX + startY * deltaY);
+    const c = startX * startX + startY * startY - radiusSquared;
+    const discriminant = b * b - 4 * a * c;
+    if (discriminant < 0) return null;
+
+    const t = (-b - Math.sqrt(discriminant)) / (2 * a);
+    if (t < 0 || t > 1) return null;
+    return Math.atan2(startY + deltaY * t, startX + deltaX * t);
+  }
+
+  _resolveRingCrossings(isotope) {
+    const deflectAngle = this._inwardCrossingAngle(isotope, this.gyro.outerRadius);
+    if (
+      deflectAngle !== null &&
+      isotope.type === 'volatile' &&
+      this.gyro.isInDeflectArc(deflectAngle)
+    ) {
+      isotope.deflectOutward(this.cx, this.cy);
+      this.gyro.deflectFlash = 1;
+      this._registerCleanPass(isotope, true);
+      return;
+    }
+
+    const captureAngle = this._inwardCrossingAngle(isotope, this.gyro.innerRadius);
+    if (captureAngle === null) return;
+
+    if (isotope.type !== 'volatile' && this.gyro.isInCaptureArc(captureAngle)) {
+      isotope.dead = true;
+      this.gyro.captureFlash = 1;
+      this._registerCleanPass(isotope, false);
+      return;
+    }
+
+    isotope.dead = true;
+    this.stability = Math.max(0, this.stability - isotope.damage);
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.audio.playDamage();
+    this._syncHUD();
+  }
+
+  _registerCleanPass(isotope, deflected) {
+    this.combo = this.comboTimer > 0 ? this.combo + 1 : 1;
+    this.comboTimer = CONFIG.COMBO_DECAY_TIME;
+    this.maxCombo = Math.max(this.maxCombo, this.combo);
+    this.score += isotope.score * this.combo;
+    this.countdown += CONFIG.CLEAN_PASS_TIME_BONUS;
+    this.overdrive = Math.min(CONFIG.OVERDRIVE_MAX, this.overdrive + isotope.overdriveGain);
+
+    if (this.overdrive >= CONFIG.OVERDRIVE_MAX && this.overdriveTimer === 0) {
+      this.overdrive = 0;
+      this.overdriveTimer = CONFIG.OVERDRIVE_DURATION;
+      this.audio.playOverdrive();
+    }
+    if (isotope.type === 'gold') this.audio.playGold();
+    else if (deflected) this.audio.playDeflect();
+    else this.audio.playCapture(this.combo);
+    this._syncHUD();
+  }
+
+  _syncUI() {
+    const startOverlay = document.getElementById('overlay-start');
+    const pauseOverlay = document.getElementById('overlay-pause');
+    const gameOverOverlay = document.getElementById('overlay-gameover');
+    const hud = document.getElementById('hud');
+    const mobileControls = document.getElementById('mobile-controls');
+    const isPlaying = this.state === 'playing';
+
+    startOverlay.classList.toggle('hidden', this.state !== 'start');
+    pauseOverlay.classList.toggle('hidden', this.state !== 'paused');
+    gameOverOverlay.classList.toggle('hidden', this.state !== 'gameover');
+    hud.classList.toggle('hidden', this.state === 'start');
+    const supportsTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    mobileControls.classList.toggle('hidden', !isPlaying || !supportsTouch);
+    this._syncHUD();
+  }
+
+  _syncHUD() {
+    const displayedCountdown = Math.ceil(this.countdown);
+    if (displayedCountdown !== this._displayedCountdown) {
+      this._displayedCountdown = displayedCountdown;
+      const time = document.getElementById('hud-time');
+      time.textContent = `${displayedCountdown}s`;
+      time.classList.toggle('warning', displayedCountdown <= 10);
+    }
+
+    document.getElementById('hud-score').textContent = String(this.score);
+    document.getElementById('hud-high').textContent = String(this.highScore);
+    document.getElementById('hud-combo').textContent = `x${Math.max(1, this.combo)}`;
+    document.getElementById('hud-wave').textContent = String(this.wave);
+    document.getElementById('hud-stability-fill').style.width =
+      `${clamp(this.stability / CONFIG.MAX_STABILITY, 0, 1) * 100}%`;
+    document.getElementById('hud-overdrive-fill').style.width =
+      `${clamp(this.overdrive / CONFIG.OVERDRIVE_MAX, 0, 1) * 100}%`;
+    document.getElementById('start-high-score').textContent = String(this.highScore);
+    document.getElementById('final-score').textContent = String(this.score);
+    document.getElementById('final-high').textContent = String(this.highScore);
+    document.getElementById('final-wave').textContent = String(this.wave);
+    document.getElementById('final-combo').textContent = `x${Math.max(1, this.maxCombo)}`;
+    document.getElementById('gameover-reason').textContent =
+      this.countdown === 0 && this.stability > 0
+        ? 'CONTAINMENT TIMER EXPIRED'
+        : 'CORE BREACH DETECTED';
+
+    const muteButton = document.getElementById('btn-mute');
+    muteButton.textContent = this.audio.muted ? '🔇' : '🔊';
+    muteButton.setAttribute('aria-label', this.audio.muted ? 'Unmute Audio' : 'Mute Audio');
   }
 
   _renderBackground(ctx) {

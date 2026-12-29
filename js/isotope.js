@@ -6,6 +6,8 @@ export class Isotope {
     const spec = CONFIG.ISOTOPES[type] || CONFIG.ISOTOPES.stable;
     this.x = x;
     this.y = y;
+    this.previousX = x;
+    this.previousY = y;
     this.vx = vx;
     this.vy = vy;
     this.type = type;
@@ -60,6 +62,8 @@ export class Isotope {
     this.trail.push({ x: this.x, y: this.y });
     if (this.trail.length > 7) this.trail.shift();
 
+    this.previousX = this.x;
+    this.previousY = this.y;
     this.x += this.vx * dt * timeScale;
     this.y += this.vy * dt * timeScale;
   }
