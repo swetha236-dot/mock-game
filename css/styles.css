@@ -245,6 +245,56 @@ body {
   color: var(--text-main);
 }
 
+.instructions-panel {
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1rem, 3vw, 1.8rem);
+  overflow-y: auto;
+}
+
+.instructions-panel .eyebrow {
+  margin-bottom: 0.55rem;
+}
+
+.instructions-panel .modal-title {
+  margin-bottom: 0.75rem;
+  font-size: 1.6rem;
+}
+
+.instruction-copy {
+  max-width: 34rem;
+  margin: 0 auto 0.85rem;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.instructions-panel .controls-grid {
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+
+.instructions-panel .control-item {
+  gap: 0.3rem;
+  padding: 0.55rem 0.3rem;
+}
+
+.instructions-panel .button-stack {
+  gap: 0.5rem;
+}
+
+.instructions-panel .primary-btn,
+.instructions-panel .secondary-btn {
+  padding: 0.72rem 1.2rem;
+}
+
+.screen-summary {
+  margin: -0.5rem 0 1.4rem;
+  color: var(--text-muted);
+  font: 700 0.72rem/1.6 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
 .controls-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -443,6 +493,29 @@ body {
 
   .control-label {
     font-size: 0.64rem;
+  }
+
+  .instructions-panel .modal-title {
+    font-size: 1.45rem;
+  }
+
+  .instruction-copy {
+    margin-bottom: 0.65rem;
+    font-size: 0.76rem;
+  }
+
+  .instructions-panel .controls-grid {
+    gap: 0.35rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .instructions-panel .control-item {
+    padding: 0.45rem 0.25rem;
+  }
+
+  .instructions-panel .primary-btn,
+  .instructions-panel .secondary-btn {
+    padding: 0.62rem 1rem;
   }
 }
 

@@ -112,6 +112,23 @@
           and trigger <strong>Overdrive</strong>.
         </p>
 
+        <div class="button-stack main-menu-actions">
+          <button id="btn-start" class="primary-btn" type="button">INITIATE CONTAINMENT</button>
+          <button id="btn-instructions" class="secondary-btn" type="button">HOW TO PLAY</button>
+        </div>
+        <p class="high-score-line">BEST SCORE: <span id="start-high-score">0</span></p>
+      </div>
+    </section>
+
+    <!-- Instructions Screen -->
+    <section id="overlay-instructions" class="overlay hidden" aria-labelledby="instructions-title">
+      <div class="panel instructions-panel">
+        <p class="eyebrow">FLIGHT MANUAL</p>
+        <h2 id="instructions-title" class="modal-title">HOW TO PLAY</h2>
+        <p class="instruction-copy">
+          Align cyan capture and magenta deflect gates. Clean passes add time and combos.
+          Clear both levels, then survive through Wave 5.
+        </p>
         <div class="controls-grid">
           <div class="control-item">
             <span class="control-keys"><kbd>A</kbd><kbd>D</kbd><span>or</span><kbd>←</kbd><kbd>→</kbd></span>
@@ -130,9 +147,10 @@
             <span class="control-label">Pause</span>
           </div>
         </div>
-
-        <button id="btn-start" class="primary-btn" type="button">INITIATE CONTAINMENT</button>
-        <p class="high-score-line">BEST SCORE: <span id="start-high-score">0</span></p>
+        <div class="button-stack">
+          <button id="btn-start-instructions" class="primary-btn" type="button">START CONTAINMENT</button>
+          <button id="btn-back-menu" class="secondary-btn" type="button">BACK TO MENU</button>
+        </div>
       </div>
     </section>
 
@@ -143,6 +161,43 @@
         <div class="button-stack">
           <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Complete Screen -->
+    <section id="overlay-level-complete" class="overlay hidden" aria-labelledby="level-complete-title">
+      <div class="panel compact">
+        <p class="eyebrow">CONTAINMENT REPORT</p>
+        <h2 id="level-complete-title" class="modal-title">LEVEL 1 COMPLETE</h2>
+        <p id="level-complete-summary" class="screen-summary">CLEAN TARGETS 0/1 | SCORE 0</p>
+        <div class="button-stack">
+          <button id="btn-level-continue" class="primary-btn" type="button">CONTINUE</button>
+          <button id="btn-level-restart" class="secondary-btn" type="button">RESTART RUN</button>
+          <button id="btn-level-menu" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Screen -->
+    <section id="overlay-victory" class="overlay hidden" aria-labelledby="victory-title">
+      <div class="panel compact">
+        <p class="eyebrow">WAVE 5 CONTAINED</p>
+        <h2 id="victory-title" class="modal-title">VICTORY</h2>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="victory-score" class="hud-value large">0</span>
+          </div>
+          <div class="summary-item">
+            <span class="hud-label">CLEAN PASSES</span>
+            <span id="victory-passes" class="hud-value large">0</span>
+          </div>
+        </div>
+        <div class="button-stack">
+          <button id="btn-victory-restart" class="primary-btn" type="button">PLAY AGAIN</button>
+          <button id="btn-victory-menu" class="secondary-btn" type="button">MAIN MENU</button>
         </div>
       </div>
     </section>
@@ -169,8 +224,15 @@
             <span class="hud-label">MAX COMBO</span>
             <span id="final-combo" class="hud-value">x1</span>
           </div>
+          <div class="summary-item">
+            <span class="hud-label">CLEAN PASSES</span>
+            <span id="final-passes" class="hud-value">0</span>
+          </div>
         </div>
-        <button id="btn-restart" class="primary-btn" type="button">RE-STABILIZE CORE</button>
+        <div class="button-stack">
+          <button id="btn-restart" class="primary-btn" type="button">RE-STABILIZE CORE</button>
+          <button id="btn-gameover-menu" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
       </div>
     </section>
 

@@ -25,6 +25,7 @@ export class Game {
     this.level2SpawnTimer = 0;
     this.level2TargetDistance = 0;
     this.level2CleanPasses = 0;
+    this.pendingLevelAdvance = null;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -118,6 +119,7 @@ export class Game {
     this.level2SpawnTimer = 0;
     this.level2TargetDistance = 0;
     this.level2CleanPasses = 0;
+    this.pendingLevelAdvance = null;
     const defaultTargetDistance =
       this.gyro.outerRadius +
       CONFIG.ISOTOPES.stable.radius +
@@ -169,6 +171,43 @@ export class Game {
     }
   }
 
+  showInstructions() {
+    if (this.state !== 'start') return;
+    this.state = 'instructions';
+    this._syncUI();
+  }
+
+  returnToStartMenu() {
+    if (this.state !== 'instructions') return;
+    this.state = 'start';
+    this._syncUI();
+  }
+
+  returnToMenu() {
+    this.state = 'start';
+    this.resetRun();
+    this._syncUI();
+  }
+
+  continueAfterLevel() {
+    if (this.state !== 'levelcomplete' || !this.pendingLevelAdvance) return;
+
+    const nextLevel = this.pendingLevelAdvance;
+    if (nextLevel !== 'level2' && nextLevel !== 'wave3') return;
+    this.pendingLevelAdvance = null;
+    this.state = 'playing';
+    if (nextLevel === 'level2') {
+      this._beginLevelTwo();
+    } else if (nextLevel === 'wave3') {
+      this.wave = 3;
+      this.waveTimer = 0;
+      this.spawner.reset();
+      this.gyro.platform.setLevelTwoMode(false);
+      this.particleTrails.setLevelTwoMode(false);
+    }
+    this._syncUI();
+  }
+
   triggerGameOver() {
     this.state = 'gameover';
     if (this.score > this.highScore) {
@@ -176,6 +215,15 @@ export class Game {
       saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
     }
     this.audio.playGameOver();
+    this._syncUI();
+  }
+
+  triggerVictory() {
+    this.state = 'victory';
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
+    }
     this._syncUI();
   }
 
@@ -211,6 +259,7 @@ export class Game {
   }
 
   update(dt) {
+    let victoryPending = false;
     this.time += dt;
     this.countdown = Math.max(0, this.countdown - dt);
     if (this.comboTimer > 0) {
@@ -251,13 +300,20 @@ export class Game {
     if (!this.tutorialActive && !this.level2Active) {
       this.waveTimer += dt;
       while (this.waveTimer >= CONFIG.WAVE_DURATION) {
+        if (this.wave >= CONFIG.VICTORY_WAVE) {
+          if (this.countdown > 0 && this.stability > 0) {
+            this.waveTimer -= CONFIG.WAVE_DURATION;
+            victoryPending = true;
+          }
+          break;
+        }
         this.waveTimer -= CONFIG.WAVE_DURATION;
         this.wave += 1;
         this.audio.playWave();
       }
     }
 
-    if (!this.tutorialActive && !this.level2Active) {
+    if (!this.tutorialActive && !this.level2Active && !victoryPending) {
       this.isotopes.push(
         ...this.spawner.update(dt, this.width, this.height, this.cx, this.cy, this.wave)
       );
@@ -271,17 +327,18 @@ export class Game {
       if (!isotope.dead) {
         const obstructed = this.particleTrails.obstruct(isotope);
         if (obstructed) {
-          if (this.tutorialActive && isotope === this.tutorialTarget) {
-            this._finishTutorial(false);
-          }
+          const tutorialFailed = this.tutorialActive && isotope === this.tutorialTarget;
+          if (tutorialFailed) this._finishTutorial(false);
           this.stability = Math.max(0, this.stability - CONFIG.PARTICLE_TRAIL_DAMAGE);
           this.combo = 0;
           this.comboTimer = 0;
           this.damageFlash = 1;
-          this._showFeedback(
-            `DEBRIS IMPACT  -${CONFIG.PARTICLE_TRAIL_DAMAGE} STABILITY`,
-            'obstacle'
-          );
+          if (!tutorialFailed) {
+            this._showFeedback(
+              `DEBRIS IMPACT  -${CONFIG.PARTICLE_TRAIL_DAMAGE} STABILITY`,
+              'obstacle'
+            );
+          }
           this.audio.playDamage();
           this._syncHUD();
         } else {
@@ -300,6 +357,8 @@ export class Game {
 
     if (this.countdown === 0 || this.stability <= 0) {
       this.triggerGameOver();
+    } else if (victoryPending) {
+      this.triggerVictory();
     } else if (Math.ceil(this.countdown) !== this._displayedCountdown) {
       this._syncHUD();
     }
@@ -381,14 +440,13 @@ export class Game {
     }
 
     isotope.dead = true;
-    if (this.tutorialActive && isotope === this.tutorialTarget) {
-      this._finishTutorial(false);
-    }
+    const tutorialFailed = this.tutorialActive && isotope === this.tutorialTarget;
+    if (tutorialFailed) this._finishTutorial(false);
     this.stability = Math.max(0, this.stability - isotope.damage);
     this.combo = 0;
     this.comboTimer = 0;
     this.damageFlash = 1;
-    this._showFeedback(`MISALIGNED PASS  -${isotope.damage} STABILITY`, 'miss');
+    if (!tutorialFailed) this._showFeedback(`MISALIGNED PASS  -${isotope.damage} STABILITY`, 'miss');
     this.audio.playDamage();
     this._syncHUD();
   }
@@ -413,11 +471,12 @@ export class Game {
     if (isotope.type === 'gold') this.audio.playGold();
     else if (deflected) this.audio.playDeflect();
     else this.audio.playCapture(this.combo);
-    if (tutorialCompleted) this._finishTutorial(true);
+    if (tutorialCompleted) {
+      this._finishTutorial(true);
+      return;
+    }
     this._showFeedback(
-      tutorialCompleted
-        ? `LEVEL 1 CLEAR  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  //  LEVEL 2 ACTIVE`
-        : `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
+      `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
       deflected ? 'deflect' : 'clean'
     );
     this._syncHUD();
@@ -427,9 +486,8 @@ export class Game {
     if (!this.tutorialActive) return;
     this.tutorialActive = false;
     this.tutorialTarget = null;
-    this.gyro.platform.setTutorialMode(false);
-    this.particleTrails.setTutorialMode(false);
-    this._beginLevelTwo();
+    this.pendingLevelAdvance = 'level2';
+    this._showLevelCompletion(1, completed ? 1 : 0, 1);
     if (completed) this.audio.playWave();
   }
 
@@ -480,16 +538,19 @@ export class Game {
     this.level2PendingTarget = null;
     this.level2SpawnTimer = 0;
     this.level2TargetDistance = 0;
-    this.wave = 3;
-    this.waveTimer = 0;
-    this.spawner.reset();
-    this.gyro.platform.setLevelTwoMode(false);
-    this.particleTrails.setLevelTwoMode(false);
-    this._showFeedback(
-      `LEVEL 2 RESOLVED  ${cleanPasses}/2 CLEAN`,
-      cleanPasses === 2 ? 'clean' : 'miss'
-    );
-    this._syncHUD();
+    this.pendingLevelAdvance = 'wave3';
+    this._showLevelCompletion(2, cleanPasses, 2);
+  }
+
+  _showLevelCompletion(level, cleanPasses, targetCount) {
+    const title = document.getElementById('level-complete-title');
+    title.textContent =
+      cleanPasses === targetCount ? `LEVEL ${level} CLEARED` : `LEVEL ${level} COMPLETE`;
+    document.getElementById('level-complete-summary').textContent =
+      `CLEAN TARGETS ${cleanPasses}/${targetCount}  |  SCORE ${this.score}`;
+    document.getElementById('game-feedback').classList.add('hidden');
+    this.state = 'levelcomplete';
+    this._syncUI();
   }
 
   _showFeedback(message, kind) {
@@ -502,16 +563,22 @@ export class Game {
 
   _syncUI() {
     const startOverlay = document.getElementById('overlay-start');
+    const instructionsOverlay = document.getElementById('overlay-instructions');
     const pauseOverlay = document.getElementById('overlay-pause');
+    const levelCompleteOverlay = document.getElementById('overlay-level-complete');
+    const victoryOverlay = document.getElementById('overlay-victory');
     const gameOverOverlay = document.getElementById('overlay-gameover');
     const hud = document.getElementById('hud');
     const mobileControls = document.getElementById('mobile-controls');
     const isPlaying = this.state === 'playing';
 
     startOverlay.classList.toggle('hidden', this.state !== 'start');
+    instructionsOverlay.classList.toggle('hidden', this.state !== 'instructions');
     pauseOverlay.classList.toggle('hidden', this.state !== 'paused');
+    levelCompleteOverlay.classList.toggle('hidden', this.state !== 'levelcomplete');
+    victoryOverlay.classList.toggle('hidden', this.state !== 'victory');
     gameOverOverlay.classList.toggle('hidden', this.state !== 'gameover');
-    hud.classList.toggle('hidden', this.state === 'start');
+    hud.classList.toggle('hidden', this.state !== 'playing' && this.state !== 'paused');
     const supportsTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     mobileControls.classList.toggle('hidden', !isPlaying || !supportsTouch);
     this._syncHUD();
@@ -545,6 +612,9 @@ export class Game {
     document.getElementById('final-high').textContent = String(this.highScore);
     document.getElementById('final-wave').textContent = String(this.wave);
     document.getElementById('final-combo').textContent = `x${Math.max(1, this.maxCombo)}`;
+    document.getElementById('final-passes').textContent = String(this.cleanPasses);
+    document.getElementById('victory-score').textContent = String(this.score);
+    document.getElementById('victory-passes').textContent = String(this.cleanPasses);
     document.getElementById('gameover-reason').textContent =
       this.countdown === 0 && this.stability > 0
         ? 'CONTAINMENT TIMER EXPIRED'

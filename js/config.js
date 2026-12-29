@@ -56,6 +56,7 @@ export const CONFIG = {
 
   // Wave & spawning
   WAVE_DURATION: 18,
+  VICTORY_WAVE: 5,
   BASE_SPAWN_INTERVAL: 1.15,
   MIN_SPAWN_INTERVAL: 0.34,
   BOSS_WAVE_INTERVAL: 5,
