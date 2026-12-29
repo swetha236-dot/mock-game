@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { angleDiff, lerpAngle, normalizeAngle } from './utils.js';
+import { angleDiff, clamp, lerpAngle, normalizeAngle } from './utils.js';
 
 export class Gyroscope {
   constructor() {
@@ -12,6 +12,11 @@ export class Gyroscope {
     this.outerRadius = CONFIG.GIMBAL_OUTER_RADIUS;
     this.arcWidth = CONFIG.ARC_WIDTH;
     this.arcHalf = this.arcWidth * 0.5;
+    this.innerRingAngle = 0;
+    this.outerRingAngle = 0;
+    this.angularVelocity = 0;
+    this.precessionAngle = 0;
+    this.precessionVelocity = 0;
     this.pulseCooldown = 0;
     this.pulseFlash = 0;
     this.pulseWave = null;
@@ -40,6 +45,7 @@ export class Gyroscope {
   }
 
   update(dt, input, cx, cy) {
+    const previousAngle = this.angle;
     const axis = input.getRotationAxis();
     if (axis !== 0) {
       this.angle = normalizeAngle(this.angle + axis * CONFIG.ROTATION_SPEED * dt);
@@ -50,6 +56,23 @@ export class Gyroscope {
         this.angle = lerpAngle(this.angle, target, t);
       }
     }
+
+    const angleDelta = angleDiff(previousAngle, this.angle);
+    this.angularVelocity = dt > 0 ? angleDelta / dt : 0;
+    const precessionTarget = clamp(
+      this.angularVelocity * CONFIG.PRECESSION_GAIN,
+      -CONFIG.PRECESSION_MAX_SPEED,
+      CONFIG.PRECESSION_MAX_SPEED
+    );
+    const response = 1 - Math.exp(-CONFIG.PRECESSION_RESPONSE * dt);
+    this.precessionVelocity += (precessionTarget - this.precessionVelocity) * response;
+    this.precessionAngle = normalizeAngle(this.precessionAngle + this.precessionVelocity * dt);
+    this.innerRingAngle = normalizeAngle(
+      this.innerRingAngle + (CONFIG.GIMBAL_INNER_SPIN + this.precessionVelocity * 0.18) * dt
+    );
+    this.outerRingAngle = normalizeAngle(
+      this.outerRingAngle + (CONFIG.GIMBAL_OUTER_SPIN - this.precessionVelocity * 0.12) * dt
+    );
 
     if (this.pulseCooldown > 0) {
       this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
@@ -84,6 +107,23 @@ export class Gyroscope {
   draw(ctx, cx, cy, { shieldActive = false, overdriveActive = false, time = 0 } = {}) {
     ctx.save();
     ctx.translate(cx, cy);
+
+    this._drawGimbalRing(
+      ctx,
+      this.outerRadius,
+      this.outerRingAngle,
+      this.precessionAngle * 0.72,
+      'rgba(172, 124, 255, 0.34)',
+      0.3
+    );
+    this._drawGimbalRing(
+      ctx,
+      this.innerRadius,
+      this.innerRingAngle,
+      this.precessionAngle,
+      'rgba(97, 245, 255, 0.38)',
+      0.48
+    );
 
     // Subtle orbital guide tracks
     ctx.strokeStyle = 'rgba(127, 151, 184, 0.14)';
@@ -180,6 +220,26 @@ export class Gyroscope {
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  _drawGimbalRing(ctx, radius, spin, tilt, color, flattening) {
+    ctx.save();
+    ctx.rotate(tilt);
+    ctx.scale(1, flattening);
+    ctx.rotate(spin);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(radius, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }
