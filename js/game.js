@@ -36,6 +36,7 @@ export class Game {
     this.countdown = CONFIG.RUN_START_TIME;
     this._displayedCountdown = -1;
     this.score = 0;
+    this.cleanPasses = 0;
     this.highScore = loadHighScore(CONFIG.STORAGE_KEY);
     this.combo = 0;
     this.maxCombo = 0;
@@ -139,6 +140,7 @@ export class Game {
     this.isotopes = [this.tutorialTarget];
     this.countdown = CONFIG.RUN_START_TIME;
     this.score = 0;
+    this.cleanPasses = 0;
     this.combo = 0;
     this.maxCombo = 0;
     this.comboTimer = 0;
@@ -398,6 +400,7 @@ export class Game {
     this.comboTimer = CONFIG.COMBO_DECAY_TIME;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.score += isotope.score * this.combo;
+    this.cleanPasses += 1;
     if (level2Target) this.level2CleanPasses += 1;
     this.countdown += CONFIG.CLEAN_PASS_TIME_BONUS;
     this.overdrive = Math.min(CONFIG.OVERDRIVE_MAX, this.overdrive + isotope.overdriveGain);
@@ -526,13 +529,17 @@ export class Game {
     document.getElementById('hud-score').textContent = String(this.score);
     document.getElementById('hud-high').textContent = String(this.highScore);
     document.getElementById('hud-combo').textContent = `x${Math.max(1, this.combo)}`;
+    document.getElementById('hud-passes').textContent = String(this.cleanPasses);
     document.getElementById('hud-wave-label').textContent =
       this.tutorialActive || this.level2Active ? 'LEVEL' : 'WAVE';
     document.getElementById('hud-wave').textContent = String(this.wave);
-    document.getElementById('hud-stability-fill').style.width =
-      `${clamp(this.stability / CONFIG.MAX_STABILITY, 0, 1) * 100}%`;
+    const stabilityRatio = clamp(this.stability / CONFIG.MAX_STABILITY, 0, 1);
+    document.getElementById('hud-stability-percent').textContent =
+      `${Math.round(stabilityRatio * 100)}%`;
+    document.getElementById('hud-stability-fill').style.width = `${stabilityRatio * 100}%`;
     document.getElementById('hud-overdrive-fill').style.width =
       `${clamp(this.overdrive / CONFIG.OVERDRIVE_MAX, 0, 1) * 100}%`;
+    this._syncObjectiveHUD();
     document.getElementById('start-high-score').textContent = String(this.highScore);
     document.getElementById('final-score').textContent = String(this.score);
     document.getElementById('final-high').textContent = String(this.highScore);
@@ -546,6 +553,42 @@ export class Game {
     const muteButton = document.getElementById('btn-mute');
     muteButton.textContent = this.audio.muted ? '🔇' : '🔊';
     muteButton.setAttribute('aria-label', this.audio.muted ? 'Unmute Audio' : 'Mute Audio');
+  }
+
+  _syncObjectiveHUD() {
+    let objective;
+    let progress;
+    let total;
+    let progressText;
+    let accessibleProgress;
+
+    if (this.tutorialActive) {
+      objective = 'CAPTURE TRAINING TARGET';
+      progress = this.tutorialTarget && this.tutorialTarget.dead ? 1 : 0;
+      total = 1;
+      progressText = `${progress}/${total}`;
+      accessibleProgress = `${progress} of ${total} training targets resolved`;
+    } else if (this.level2Active) {
+      objective = 'RESOLVE BOTH LANES';
+      progress = this.level2Targets.filter((target) => target.dead).length;
+      total = this.level2Targets.length || 2;
+      progressText = `${progress}/${total}`;
+      accessibleProgress = `${progress} of ${total} split-lane targets resolved`;
+    } else {
+      objective = `SURVIVE WAVE ${this.wave}`;
+      total = CONFIG.WAVE_DURATION;
+      progress = clamp(this.waveTimer, 0, total);
+      progressText = `${Math.floor((progress / total) * 100)}%`;
+      accessibleProgress = `${Math.floor(progress)} of ${total} seconds through wave ${this.wave}`;
+    }
+
+    const progressPercent = Math.round(clamp(progress / total, 0, 1) * 100);
+    document.getElementById('hud-objective').textContent = objective;
+    document.getElementById('hud-objective-progress').textContent = progressText;
+    document.getElementById('hud-objective-fill').style.width = `${progressPercent}%`;
+    const track = document.getElementById('hud-objective-track');
+    track.setAttribute('aria-valuenow', String(progressPercent));
+    track.setAttribute('aria-valuetext', accessibleProgress);
   }
 
   _renderBackground(ctx) {

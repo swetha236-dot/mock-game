@@ -24,6 +24,9 @@
 }
 
 .hud-center {
+  display: grid;
+  grid-template-columns: auto auto minmax(5.5rem, 1fr) minmax(5.5rem, 1fr);
+  gap: 0.6rem 1rem;
   justify-self: center;
 }
 
@@ -83,6 +86,20 @@
   min-width: clamp(5.5rem, 10vw, 8.25rem);
 }
 
+.stability-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.stability-percent {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
 .stability-bar {
   width: 100%;
   height: 8px;
@@ -105,6 +122,57 @@
   width: 0%;
   background: linear-gradient(90deg, var(--amber), var(--magenta));
   box-shadow: 0 0 12px rgba(255, 46, 136, 0.5);
+}
+
+.objective-wrap {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.objective-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.objective-label {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objective-progress {
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.objective-track {
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(97, 245, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.objective-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--violet));
+  box-shadow: 0 0 10px rgba(34, 243, 255, 0.45);
+  transition: width 0.18s ease-out;
 }
 
 .hud-powerups {
@@ -297,7 +365,9 @@
 
   .hud-center {
     grid-area: center;
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr);
     justify-self: stretch;
+    gap: 0.55rem;
     padding: 0.55rem 0.7rem;
     border: 1px solid rgba(97, 245, 255, 0.13);
     border-radius: 12px;
@@ -314,7 +384,6 @@
 
   .stability-wrap {
     min-width: 0;
-    flex: 1;
   }
 
   .boss-bar {
@@ -356,5 +425,14 @@
 
   .hud-center {
     padding: 0.5rem;
+  }
+
+  .objective-meta {
+    gap: 0.35rem;
+  }
+
+  .objective-label,
+  .objective-progress {
+    font-size: 0.56rem;
   }
 }

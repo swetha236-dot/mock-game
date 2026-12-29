@@ -29,7 +29,7 @@
           <span id="hud-combo" class="hud-value accent">x1</span>
         </div>
         <div class="hud-stat">
-          <span class="hud-label">TIME</span>
+          <span class="hud-label">TIME LEFT</span>
           <span id="hud-time" class="hud-value timer">60s</span>
         </div>
       </div>
@@ -39,8 +39,15 @@
           <span id="hud-wave-label" class="hud-label">WAVE</span>
           <span id="hud-wave" class="hud-value">1</span>
         </div>
+        <div class="hud-stat" title="Clean passes completed">
+          <span class="hud-label">PASSES</span>
+          <span id="hud-passes" class="hud-value">0</span>
+        </div>
         <div class="stability-wrap" title="Reactor Core Stability">
-          <span class="hud-label">STABILITY</span>
+          <div class="stability-heading">
+            <span class="hud-label">STABILITY</span>
+            <span id="hud-stability-percent" class="stability-percent">100%</span>
+          </div>
           <div class="stability-bar">
             <div id="hud-stability-fill" class="stability-fill"></div>
           </div>
@@ -49,6 +56,25 @@
           <span class="hud-label">OVERDRIVE</span>
           <div class="stability-bar overdrive">
             <div id="hud-overdrive-fill" class="stability-fill"></div>
+          </div>
+        </div>
+        <div class="objective-wrap">
+          <div class="objective-meta">
+            <span class="hud-label">OBJECTIVE</span>
+            <span id="hud-objective" class="objective-label">CAPTURE TRAINING TARGET</span>
+            <span id="hud-objective-progress" class="objective-progress">0/1</span>
+          </div>
+          <div
+            id="hud-objective-track"
+            class="objective-track"
+            role="progressbar"
+            aria-label="Objective progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="0 of 1 targets resolved"
+          >
+            <div id="hud-objective-fill" class="objective-fill"></div>
           </div>
         </div>
       </div>
