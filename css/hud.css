@@ -293,10 +293,16 @@
   color: #ff8394;
 }
 
+.game-feedback[data-kind="clean"] {
+  border-color: rgba(97, 245, 255, 0.62);
+  box-shadow: 0 0 28px rgba(97, 245, 255, 0.3);
+  color: #b7fcff;
+}
+
 .game-feedback[data-kind="deflect"] {
   border-color: rgba(255, 77, 157, 0.5);
-  box-shadow: 0 0 24px rgba(255, 77, 157, 0.2);
-  color: #ff83bc;
+  box-shadow: 0 0 28px rgba(255, 77, 157, 0.32);
+  color: #ffb1d3;
 }
 
 @keyframes feedbackIn {

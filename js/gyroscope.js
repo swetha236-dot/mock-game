@@ -118,20 +118,22 @@ export class Gyroscope {
       this.outerRadius,
       this.outerRingAngle,
       this.precessionAngle * 0.72,
-      'rgba(172, 124, 255, 0.34)',
-      0.3
+      'rgba(172, 124, 255, 0.42)',
+      0.3,
+      time
     );
     this._drawGimbalRing(
       ctx,
       this.innerRadius,
       this.innerRingAngle,
       this.precessionAngle,
-      'rgba(97, 245, 255, 0.38)',
-      0.48
+      'rgba(97, 245, 255, 0.48)',
+      0.48,
+      time
     );
 
-    this._drawMovementLane(ctx, this.innerRadius, 'rgba(97, 245, 255, 0.56)');
-    this._drawMovementLane(ctx, this.outerRadius, 'rgba(255, 77, 157, 0.52)');
+    this._drawMovementLane(ctx, this.innerRadius, 'rgba(97, 245, 255, 0.56)', time);
+    this._drawMovementLane(ctx, this.outerRadius, 'rgba(255, 77, 157, 0.52)', time);
 
     // Active Shield powerup ring
     if (shieldActive) {
@@ -214,14 +216,18 @@ export class Gyroscope {
     ctx.restore();
   }
 
-  _drawMovementLane(ctx, radius, color) {
+  _drawMovementLane(ctx, radius, color, time) {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.84 + Math.sin(time * 2.2 + radius * 0.02) * 0.12;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 6;
     ctx.setLineDash([3, 5]);
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.setLineDash([]);
 
     for (let i = 0; i < 32; i++) {
@@ -263,15 +269,17 @@ export class Gyroscope {
     ctx.restore();
   }
 
-  _drawGimbalRing(ctx, radius, spin, tilt, color, flattening) {
+  _drawGimbalRing(ctx, radius, spin, tilt, color, flattening, time) {
     ctx.save();
     ctx.rotate(tilt);
     ctx.scale(1, flattening);
     ctx.rotate(spin);
+    const glow = 0.82 + Math.sin(time * 2.4 + spin) * 0.18;
+    ctx.globalAlpha = glow;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 10 + glow * 8;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();

@@ -5,6 +5,7 @@ import { Gyroscope } from './gyroscope.js';
 import { Isotope } from './isotope.js';
 import { ParticleTrailSystem } from './particle-trails.js';
 import { WaveSpawner } from './spawner.js';
+import { VisualEffects } from './visual-effects.js';
 import { clamp, loadHighScore, randRange, saveHighScore } from './utils.js';
 
 export class Game {
@@ -16,6 +17,7 @@ export class Game {
     this.gyro = new Gyroscope();
     this.spawner = new WaveSpawner();
     this.particleTrails = new ParticleTrailSystem();
+    this.visualEffects = new VisualEffects();
     this.isotopes = [];
     this.tutorialActive = false;
     this.tutorialTarget = null;
@@ -112,6 +114,7 @@ export class Game {
     this.gyro.reset({ tutorialMode: true });
     this.spawner.reset();
     this.particleTrails.reset({ tutorialMode: true });
+    this.visualEffects.reset();
     this.tutorialActive = true;
     this.level2Active = false;
     this.level2Targets = [];
@@ -210,6 +213,8 @@ export class Game {
 
   triggerGameOver() {
     this.state = 'gameover';
+    this.damageFlash = 1;
+    this.visualEffects.criticalFailure(this.cx, this.cy);
     if (this.score > this.highScore) {
       this.highScore = this.score;
       saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
@@ -220,6 +225,7 @@ export class Game {
 
   triggerVictory() {
     this.state = 'victory';
+    this.visualEffects.victory(this.cx, this.cy);
     if (this.score > this.highScore) {
       this.highScore = this.score;
       saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
@@ -252,6 +258,10 @@ export class Game {
       }
     } else {
       this.time += rawDt;
+      if (this.state !== 'paused') {
+        this.visualEffects.update(rawDt);
+        this.damageFlash = Math.max(0, this.damageFlash - rawDt * 3.5);
+      }
     }
 
     this.render();
@@ -279,6 +289,7 @@ export class Game {
       }
     }
     this.damageFlash = Math.max(0, this.damageFlash - dt * 3.5);
+    this.visualEffects.update(dt);
 
     this.gyro.update(dt, this.input, this.cx, this.cy);
     this.particleTrails.update(dt, this.cx, this.cy);
@@ -329,6 +340,7 @@ export class Game {
         if (obstructed) {
           const tutorialFailed = this.tutorialActive && isotope === this.tutorialTarget;
           if (tutorialFailed) this._finishTutorial(false);
+          this.visualEffects.impact(isotope.x, isotope.y);
           this.stability = Math.max(0, this.stability - CONFIG.PARTICLE_TRAIL_DAMAGE);
           this.combo = 0;
           this.comboTimer = 0;
@@ -368,6 +380,14 @@ export class Game {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
+    ctx.save();
+    if (this.visualEffects.shake > 0) {
+      const shake = this.visualEffects.shake;
+      ctx.translate(
+        Math.sin(this.visualEffects.time * 83) * shake,
+        Math.cos(this.visualEffects.time * 71) * shake * 0.62
+      );
+    }
     this._renderBackground(ctx);
     this.particleTrails.draw(ctx);
     for (const isotope of this.isotopes) isotope.draw(ctx);
@@ -376,6 +396,9 @@ export class Game {
       overdriveActive: this.overdriveTimer > 0,
       time: this.time,
     });
+    this.visualEffects.draw(ctx);
+    ctx.restore();
+
     if (this.damageFlash > 0) {
       ctx.fillStyle = `rgba(255, 59, 92, ${this.damageFlash * 0.16})`;
       ctx.fillRect(0, 0, this.width, this.height);
@@ -442,6 +465,7 @@ export class Game {
     isotope.dead = true;
     const tutorialFailed = this.tutorialActive && isotope === this.tutorialTarget;
     if (tutorialFailed) this._finishTutorial(false);
+    this.visualEffects.impact(isotope.x, isotope.y);
     this.stability = Math.max(0, this.stability - isotope.damage);
     this.combo = 0;
     this.comboTimer = 0;
@@ -471,6 +495,12 @@ export class Game {
     if (isotope.type === 'gold') this.audio.playGold();
     else if (deflected) this.audio.playDeflect();
     else this.audio.playCapture(this.combo);
+    const effectColor = deflected
+      ? CONFIG.COLORS.magenta
+      : isotope.type === 'gold'
+        ? CONFIG.COLORS.amber
+        : CONFIG.COLORS.cyan;
+    this.visualEffects.success(isotope.x, isotope.y, effectColor);
     if (tutorialCompleted) {
       this._finishTutorial(true);
       return;
