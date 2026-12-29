@@ -37,6 +37,7 @@ export class Game {
     this.state = 'start';
     this.time = 0;
     this.countdown = CONFIG.RUN_START_TIME;
+    this._lastCountdownSecond = Math.ceil(this.countdown);
     this._displayedCountdown = -1;
     this.score = 0;
     this.cleanPasses = 0;
@@ -105,8 +106,11 @@ export class Game {
 
   startGame() {
     this.audio.unlock();
+    this.audio.stopMusic();
+    this.audio.stopRotation();
     this.resetRun();
     this.state = 'playing';
+    this.audio.startMusic();
     this._syncUI();
   }
 
@@ -144,6 +148,7 @@ export class Game {
     });
     this.isotopes = [this.tutorialTarget];
     this.countdown = CONFIG.RUN_START_TIME;
+    this._lastCountdownSecond = Math.ceil(this.countdown);
     this.score = 0;
     this.cleanPasses = 0;
     this.combo = 0;
@@ -163,6 +168,8 @@ export class Game {
   pauseGame() {
     if (this.state === 'playing') {
       this.state = 'paused';
+      this.audio.pauseMusic();
+      this.audio.stopRotation();
       this._syncUI();
     }
   }
@@ -170,6 +177,7 @@ export class Game {
   resumeGame() {
     if (this.state === 'paused') {
       this.state = 'playing';
+      this.audio.startMusic();
       this._syncUI();
     }
   }
@@ -187,6 +195,8 @@ export class Game {
   }
 
   returnToMenu() {
+    this.audio.stopMusic();
+    this.audio.stopRotation();
     this.state = 'start';
     this.resetRun();
     this._syncUI();
@@ -208,11 +218,14 @@ export class Game {
       this.gyro.platform.setLevelTwoMode(false);
       this.particleTrails.setLevelTwoMode(false);
     }
+    this.audio.startMusic();
     this._syncUI();
   }
 
   triggerGameOver() {
     this.state = 'gameover';
+    this.audio.pauseMusic();
+    this.audio.stopRotation();
     this.damageFlash = 1;
     this.visualEffects.criticalFailure(this.cx, this.cy);
     if (this.score > this.highScore) {
@@ -225,7 +238,10 @@ export class Game {
 
   triggerVictory() {
     this.state = 'victory';
+    this.audio.pauseMusic();
+    this.audio.stopRotation();
     this.visualEffects.victory(this.cx, this.cy);
+    this.audio.playVictory();
     if (this.score > this.highScore) {
       this.highScore = this.score;
       saveHighScore(CONFIG.STORAGE_KEY, this.highScore);
@@ -292,6 +308,7 @@ export class Game {
     this.visualEffects.update(dt);
 
     this.gyro.update(dt, this.input, this.cx, this.cy);
+    this.audio.setRotation(this.gyro.angularVelocity);
     this.particleTrails.update(dt, this.cx, this.cy);
 
     if (this.level2Active && this.level2PendingTarget) {
@@ -374,6 +391,17 @@ export class Game {
     } else if (Math.ceil(this.countdown) !== this._displayedCountdown) {
       this._syncHUD();
     }
+
+    const remainingSecond = Math.ceil(this.countdown);
+    if (
+      this.state === 'playing' &&
+      remainingSecond > 0 &&
+      remainingSecond <= 10 &&
+      remainingSecond < this._lastCountdownSecond
+    ) {
+      this.audio.playCountdown(remainingSecond);
+    }
+    this._lastCountdownSecond = remainingSecond;
   }
 
   render() {
@@ -495,6 +523,9 @@ export class Game {
     if (isotope.type === 'gold') this.audio.playGold();
     else if (deflected) this.audio.playDeflect();
     else this.audio.playCapture(this.combo);
+    if (this.combo >= 3 && this.combo % 3 === 0) {
+      this.audio.playCombo(this.combo);
+    }
     const effectColor = deflected
       ? CONFIG.COLORS.magenta
       : isotope.type === 'gold'
@@ -573,6 +604,8 @@ export class Game {
   }
 
   _showLevelCompletion(level, cleanPasses, targetCount) {
+    this.audio.pauseMusic();
+    this.audio.stopRotation();
     const title = document.getElementById('level-complete-title');
     title.textContent =
       cleanPasses === targetCount ? `LEVEL ${level} CLEARED` : `LEVEL ${level} COMPLETE`;
@@ -653,6 +686,8 @@ export class Game {
     const muteButton = document.getElementById('btn-mute');
     muteButton.textContent = this.audio.muted ? '🔇' : '🔊';
     muteButton.setAttribute('aria-label', this.audio.muted ? 'Unmute Audio' : 'Mute Audio');
+    muteButton.setAttribute('aria-pressed', String(this.audio.muted));
+    muteButton.title = this.audio.muted ? 'Unmute Audio (M)' : 'Mute Audio (M)';
   }
 
   _syncObjectiveHUD() {
