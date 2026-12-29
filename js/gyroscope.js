@@ -125,18 +125,8 @@ export class Gyroscope {
       0.48
     );
 
-    // Subtle orbital guide tracks
-    ctx.strokeStyle = 'rgba(127, 151, 184, 0.14)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 8]);
-    ctx.beginPath();
-    ctx.arc(0, 0, this.innerRadius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, this.outerRadius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    this._drawMovementLane(ctx, this.innerRadius, 'rgba(97, 245, 255, 0.56)');
+    this._drawMovementLane(ctx, this.outerRadius, 'rgba(255, 77, 157, 0.52)');
 
     // Active Shield powerup ring
     if (shieldActive) {
@@ -173,14 +163,9 @@ export class Gyroscope {
     ctx.arc(0, 0, this.innerRadius, capStart, capEnd);
     ctx.stroke();
 
-    // Capture gate pointer chevron
+    // Capture alignment target
     const tipR = this.innerRadius + 11;
-    const tx = Math.cos(this.angle) * tipR;
-    const ty = Math.sin(this.angle) * tipR;
-    ctx.fillStyle = capColor;
-    ctx.beginPath();
-    ctx.arc(tx, ty, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    this._drawAlignmentTarget(ctx, this.angle, tipR, capColor, time);
 
     // Outer Deflector Arc (Crimson / Magenta)
     const defStart = this.deflectAngle - this.arcHalf;
@@ -193,6 +178,7 @@ export class Gyroscope {
     ctx.beginPath();
     ctx.arc(0, 0, this.outerRadius, defStart, defEnd);
     ctx.stroke();
+    this._drawAlignmentTarget(ctx, this.deflectAngle, this.outerRadius + 11, defColor, time);
 
     // Flux Pulse Cooldown Ring around Core
     const readyRatio = 1 - this.pulseCooldown / CONFIG.PULSE_COOLDOWN;
@@ -220,6 +206,55 @@ export class Gyroscope {
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  _drawMovementLane(ctx, radius, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < 32; i++) {
+      const angle = (i / 32) * Math.PI * 2;
+      const major = i % 4 === 0;
+      const halfLength = major ? 8 : 4;
+      ctx.globalAlpha = major ? 0.96 : 0.7;
+      ctx.lineWidth = major ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * (radius - halfLength), Math.sin(angle) * (radius - halfLength));
+      ctx.lineTo(Math.cos(angle) * (radius + halfLength), Math.sin(angle) * (radius + halfLength));
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawAlignmentTarget(ctx, angle, radius, color, time) {
+    const pulse = 0.88 + Math.sin(time * 5) * 0.12;
+    ctx.save();
+    ctx.translate(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    ctx.rotate(angle + Math.PI / 4);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-6, 0);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
