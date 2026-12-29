@@ -184,6 +184,26 @@ export class Game {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
 
+    // Reactor containment rings & radial reticle
+    ctx.save();
+    ctx.translate(this.cx, this.cy);
+    ctx.strokeStyle = 'rgba(34, 243, 255, 0.05)';
+    ctx.lineWidth = 1;
+    const maxR = Math.hypot(this.cx, this.cy);
+    for (let r = 180; r < maxR; r += 110) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (CONFIG.GIMBAL_OUTER_RADIUS + 20), Math.sin(a) * (CONFIG.GIMBAL_OUTER_RADIUS + 20));
+      ctx.lineTo(Math.cos(a) * maxR, Math.sin(a) * maxR);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     for (const s of this.stars) {
       const twinkle = 0.55 + 0.45 * Math.sin(this.time * s.speed + s.x * 12);
       ctx.fillStyle = `rgba(180, 225, 255, ${s.alpha * twinkle})`;
@@ -196,19 +216,27 @@ export class Game {
   _renderCore(ctx) {
     ctx.save();
     ctx.translate(this.cx, this.cy);
-    const pulse = 1 + Math.sin(this.time * 4) * 0.06;
+    const stabilityRatio = Math.max(0, this.stability / CONFIG.MAX_STABILITY);
+    const coreColor =
+      this.overdriveTimer > 0
+        ? CONFIG.COLORS.amber
+        : stabilityRatio > 0.35
+          ? CONFIG.COLORS.cyan
+          : CONFIG.COLORS.crimson;
+
+    const pulse = 1 + Math.sin(this.time * (stabilityRatio < 0.35 ? 10 : 4)) * 0.07;
     const r = CONFIG.CORE_RADIUS * pulse;
-    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.4);
+    const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.6);
     coreGrad.addColorStop(0, '#ffffff');
-    coreGrad.addColorStop(0.35, CONFIG.COLORS.cyan);
+    coreGrad.addColorStop(0.35, coreColor);
     coreGrad.addColorStop(1, 'rgba(34, 243, 255, 0)');
 
     ctx.fillStyle = coreGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(34, 243, 255, 0.7)';
+    ctx.strokeStyle = coreColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, CONFIG.CORE_RADIUS, 0, Math.PI * 2);
