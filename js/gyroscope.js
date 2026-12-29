@@ -8,8 +8,8 @@ export class Gyroscope {
     this.reset();
   }
 
-  reset() {
-    this.platform.reset();
+  reset({ tutorialMode = false } = {}) {
+    this.platform.reset({ tutorialMode });
     this.angle = -Math.PI / 2;
     this.innerRadius = CONFIG.GIMBAL_RADIUS;
     this.outerRadius = CONFIG.GIMBAL_OUTER_RADIUS;

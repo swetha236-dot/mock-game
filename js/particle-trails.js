@@ -7,19 +7,38 @@ export class ParticleTrailSystem {
     this.reset();
   }
 
-  reset() {
+  reset({ tutorialMode = false } = {}) {
+    this.tutorialMode = tutorialMode;
+    this.tutorialObstacleSpawned = false;
     this.trails = [];
-    this.spawnTimer = randRange(1.8, 3.2);
+    this.spawnTimer = tutorialMode
+      ? CONFIG.LEVEL1_PARTICLE_DELAY
+      : randRange(1.8, 3.2);
+  }
+
+  setTutorialMode(tutorialMode) {
+    this.tutorialMode = tutorialMode;
+    if (!tutorialMode && this.tutorialObstacleSpawned) {
+      this.spawnTimer = randRange(
+        CONFIG.PARTICLE_TRAIL_SPAWN_MIN,
+        CONFIG.PARTICLE_TRAIL_SPAWN_MAX
+      );
+    }
   }
 
   update(dt, cx, cy) {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this._spawn(cx, cy);
-      this.spawnTimer = randRange(
-        CONFIG.PARTICLE_TRAIL_SPAWN_MIN,
-        CONFIG.PARTICLE_TRAIL_SPAWN_MAX
-      );
+      if (this.tutorialMode) {
+        this.tutorialObstacleSpawned = true;
+        this.spawnTimer = Infinity;
+      } else {
+        this.spawnTimer = randRange(
+          CONFIG.PARTICLE_TRAIL_SPAWN_MIN,
+          CONFIG.PARTICLE_TRAIL_SPAWN_MAX
+        );
+      }
     }
 
     for (const trail of this.trails) {

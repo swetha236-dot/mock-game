@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { AudioEngine } from './audio.js';
 import { InputController } from './input.js';
 import { Gyroscope } from './gyroscope.js';
+import { Isotope } from './isotope.js';
 import { ParticleTrailSystem } from './particle-trails.js';
 import { WaveSpawner } from './spawner.js';
 import { clamp, loadHighScore, randRange, saveHighScore } from './utils.js';
@@ -16,6 +17,8 @@ export class Game {
     this.spawner = new WaveSpawner();
     this.particleTrails = new ParticleTrailSystem();
     this.isotopes = [];
+    this.tutorialActive = false;
+    this.tutorialTarget = null;
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -98,10 +101,30 @@ export class Game {
   }
 
   resetRun() {
-    this.gyro.reset();
+    this.gyro.reset({ tutorialMode: true });
     this.spawner.reset();
-    this.particleTrails.reset();
-    this.isotopes = [];
+    this.particleTrails.reset({ tutorialMode: true });
+    this.tutorialActive = true;
+    const defaultTargetDistance =
+      this.gyro.outerRadius +
+      CONFIG.ISOTOPES.stable.radius +
+      CONFIG.LEVEL1_TARGET_DISTANCE;
+    const minimumLeadDistance =
+      this.gyro.innerRadius +
+      CONFIG.ISOTOPES.stable.radius +
+      CONFIG.LEVEL1_TARGET_SPEED * 0.9;
+    const targetDistance = Math.min(
+      defaultTargetDistance,
+      Math.max(minimumLeadDistance, this.width * 0.46)
+    );
+    this.tutorialTarget = new Isotope({
+      x: this.cx + targetDistance,
+      y: this.cy,
+      vx: -CONFIG.LEVEL1_TARGET_SPEED,
+      vy: 0,
+      type: 'stable',
+    });
+    this.isotopes = [this.tutorialTarget];
     this.countdown = CONFIG.RUN_START_TIME;
     this.score = 0;
     this.combo = 0;
@@ -203,16 +226,20 @@ export class Game {
       }
     }
 
-    this.waveTimer += dt;
-    while (this.waveTimer >= CONFIG.WAVE_DURATION) {
-      this.waveTimer -= CONFIG.WAVE_DURATION;
-      this.wave += 1;
-      this.audio.playWave();
+    if (!this.tutorialActive) {
+      this.waveTimer += dt;
+      while (this.waveTimer >= CONFIG.WAVE_DURATION) {
+        this.waveTimer -= CONFIG.WAVE_DURATION;
+        this.wave += 1;
+        this.audio.playWave();
+      }
     }
 
-    this.isotopes.push(
-      ...this.spawner.update(dt, this.width, this.height, this.cx, this.cy, this.wave)
-    );
+    if (!this.tutorialActive) {
+      this.isotopes.push(
+        ...this.spawner.update(dt, this.width, this.height, this.cx, this.cy, this.wave)
+      );
+    }
     for (const isotope of this.isotopes) {
       if (isotope.dead) continue;
       isotope.update(dt, this.cx, this.cy, {
@@ -222,6 +249,9 @@ export class Game {
       if (!isotope.dead) {
         const obstructed = this.particleTrails.obstruct(isotope);
         if (obstructed) {
+          if (this.tutorialActive && isotope === this.tutorialTarget) {
+            this._finishTutorial(false);
+          }
           this.stability = Math.max(0, this.stability - CONFIG.PARTICLE_TRAIL_DAMAGE);
           this.combo = 0;
           this.comboTimer = 0;
@@ -322,6 +352,9 @@ export class Game {
     }
 
     isotope.dead = true;
+    if (this.tutorialActive && isotope === this.tutorialTarget) {
+      this._finishTutorial(false);
+    }
     this.stability = Math.max(0, this.stability - isotope.damage);
     this.combo = 0;
     this.comboTimer = 0;
@@ -332,6 +365,7 @@ export class Game {
   }
 
   _registerCleanPass(isotope, deflected) {
+    const tutorialCompleted = this.tutorialActive && isotope === this.tutorialTarget;
     this.combo = this.comboTimer > 0 ? this.combo + 1 : 1;
     this.comboTimer = CONFIG.COMBO_DECAY_TIME;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -347,11 +381,26 @@ export class Game {
     if (isotope.type === 'gold') this.audio.playGold();
     else if (deflected) this.audio.playDeflect();
     else this.audio.playCapture(this.combo);
+    if (tutorialCompleted) this._finishTutorial(true);
     this._showFeedback(
-      `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
+      tutorialCompleted
+        ? `LEVEL 1 CLEAR  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`
+        : `${deflected ? 'CLEAN DEFLECTION' : 'CLEAN PASS'}  +${CONFIG.CLEAN_PASS_TIME_BONUS}s  x${this.combo}`,
       deflected ? 'deflect' : 'clean'
     );
     this._syncHUD();
+  }
+
+  _finishTutorial(completed) {
+    if (!this.tutorialActive) return;
+    this.tutorialActive = false;
+    this.tutorialTarget = null;
+    this.wave = 2;
+    this.waveTimer = 0;
+    this.spawner.reset();
+    this.gyro.platform.setTutorialMode(false);
+    this.particleTrails.setTutorialMode(false);
+    if (completed) this.audio.playWave();
   }
 
   _showFeedback(message, kind) {
@@ -391,6 +440,7 @@ export class Game {
     document.getElementById('hud-score').textContent = String(this.score);
     document.getElementById('hud-high').textContent = String(this.highScore);
     document.getElementById('hud-combo').textContent = `x${Math.max(1, this.combo)}`;
+    document.getElementById('hud-wave-label').textContent = this.tutorialActive ? 'LEVEL' : 'WAVE';
     document.getElementById('hud-wave').textContent = String(this.wave);
     document.getElementById('hud-stability-fill').style.width =
       `${clamp(this.stability / CONFIG.MAX_STABILITY, 0, 1) * 100}%`;
